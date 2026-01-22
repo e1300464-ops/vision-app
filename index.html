@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>総合ビジョントレーニング v3</title>
+    <style>
+        body {
+            font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+            text-align: center;
+            background-color: #f0f8ff;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* メニュー画面のデザイン */
+        #menu-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            gap: 15px;
+            overflow-y: auto; /* 縦画面ではスクロール可能に */
+        }
+
+        h1 { margin: 10px 0; font-size: 24px; color: #333; }
+
+        /* メニューカード（ボタンと設定をまとめる枠） */
+        .menu-card {
+            background: white;
+            padding: 10px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 85%;
+            max-width: 450px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .menu-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 22px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            transition: transform 0.1s;
+        }
+        .menu-btn:active { transform: scale(0.98); }
+        
+        .btn-jump { background-color: #FF9800; }
+        .btn-follow { background-color: #2196F3; }
+        .btn-number { background-color: #4CAF50; }
+
+        /* 設定セレクトボックス */
+        .setting-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            color: #555;
+            margin-top: 5px;
+        }
+
+        select {
+            font-size: 18px;
+            padding: 5px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            background-color: #f9f9f9;
+        }
+
+        /* ゲーム画面 */
+        #game-screen { display: none; }
+
+        #ui-panel {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        #game-container {
+            position: relative;
+            width: 90vw;
+            height: 70vh;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border: 5px solid #555;
+            border-radius: 15px;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+
+        /* 共通ターゲット */
+        .target {
+            position: absolute;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+        .target:active { transform: scale(0.9); }
+
+        .jump-target { width: 80px; height: 80px; background-color: #FF5722; font-size: 24px;}
+        .follow-target { width: 90px; height: 90px; background-color: #3F51B5; border: 3px solid #fff; font-size: 20px;}
+        .number-target { width: 50px; height: 50px; background-color: #4CAF50; color: white; font-size: 24px; border: 2px solid white;}
+
+        /* コントロール */
+        .control-panel { margin-top: 10px; }
+        .back-btn { background-color: #999; padding: 10px 20px; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer; }
+        .start-btn { background-color: #E91E63; font-weight:bold; }
+
+        #overlay-message {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            background-color: rgba(255,255,255,0.95);
+            padding: 20px;
+            border-radius: 10px;
+            pointer-events: none;
+            width: 80%;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menu-screen">
+        <h1>ビジョントレーニング v3</h1>
+        
+        <div class="menu-card">
+            <button class="menu-btn btn-jump" onclick="initGame('jump')">① パッとタッチ</button>
+            <div class="setting-row">
+                <span>(ランダムに出る的をおそう)</span>
+            </div>
+        </div>
+
+        <div class="menu-card">
+            <button class="menu-btn btn-follow" onclick="initGame('follow')">② ずっとタッチ</button>
+            <div class="setting-row">
+                <label>はやさ:</label>
+                <select id="follow-speed">
+                    <option value="2">ゆっくり</option>
+                    <option value="4" selected>ふつう</option>
+                    <option value="7">はやい</option>
+                    <option value="12">超はやい</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="menu-card">
+            <button class="menu-btn btn-number" onclick="initGame('number')">③ 数字タッチ</button>
+            <div class="setting-row">
+                <label>かず:</label>
+                <select id="number-count">
+                    <option value="10" selected>10こ</option>
+                    <option value="15">15こ</option>
+                    <option value="20">20こ</option>
+                    <option value="25">25こ</option>
+                    <option value="30">30こ</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-screen">
+        <h1 id="game-title">ゲームタイトル</h1>
+        
+        <div id="ui-panel">
+            <span id="info-left">とくてん: 0</span>
+            <span id="info-right">のこり: 30</span>
+        </div>
+
+        <div id="game-container">
+            <div id="overlay-message">準備ができたらスタートをおしてね</div>
+        </div>
+
+        <div class="control-panel">
+            <button class="back-btn start-btn" onclick="startGame()" id="start-btn">スタート</button>
+            <button class="back-btn" onclick="backToMenu()">メニューにもどる</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 変数定義 ---
+        let currentMode = ''; 
+        let score = 0;
+        let timeLeft = 30;
+        let timerInterval;
+        let isPlaying = false;
+        let animationFrameId;
+
+        // 設定値
+        let followSpeed = 4;
+        let maxNumber = 10;
+        let currentNumber = 1;
+        let startTime = 0;
+
+        // 追従用ベクトル
+        let followTargetX = 0;
+        let followTargetY = 0;
+        let velocityX = 0;
+        let velocityY = 0;
+
+        // DOM要素
+        const menuScreen = document.getElementById('menu-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const container = document.getElementById('game-container');
+        const infoLeft = document.getElementById('info-left');
+        const infoRight = document.getElementById('info-right');
+        const message = document.getElementById('overlay-message');
+        const startBtn = document.getElementById('start-btn');
+        const synth = window.speechSynthesis;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // --- 初期化 ---
+        function initGame(mode) {
+            currentMode = mode;
+            menuScreen.style.display = 'none';
+            gameScreen.style.display = 'block';
+            container.innerHTML = '<div id="overlay-message">スタートボタンをおしてね</div>';
+            startBtn.style.display = 'inline-block';
+            startBtn.textContent = 'スタート';
+            
+            // 設定値の読み込み
+            if (mode === 'follow') {
+                followSpeed = parseInt(document.getElementById('follow-speed').value);
+            }
+            if (mode === 'number') {
+                maxNumber = parseInt(document.getElementById('number-count').value);
+            }
+
+            // UI更新
+            if (mode === 'jump') {
+                document.getElementById('game-title').textContent = '① パッとタッチ';
+                infoLeft.textContent = 'とくてん: 0';
+                infoRight.textContent = 'のこり: 30秒';
+            } else if (mode === 'follow') {
+                document.getElementById('game-title').textContent = '② ずっとタッチ';
+                infoLeft.textContent = 'とくてん: 0';
+                infoRight.textContent = 'のこり: 30秒';
+            } else if (mode === 'number') {
+                document.getElementById('game-title').textContent = '③ 数字タッチ (1〜' + maxNumber + ')';
+                infoLeft.textContent = 'つぎ: 1';
+                infoRight.textContent = 'タイム: 0.0秒';
+            }
+        }
+
+        function backToMenu() {
+            stopGameLogic();
+            gameScreen.style.display = 'none';
+            menuScreen.style.display = 'flex';
+        }
+
+        // --- ゲーム開始 ---
+        function startGame() {
+            if (isPlaying) return;
+            isPlaying = true;
+            score = 0;
+            container.innerHTML = '';
+            startBtn.style.display = 'none';
+            playSound("スタート！");
+
+            if (currentMode === 'jump') {
+                timeLeft = 30;
+                infoLeft.textContent = 'とくてん: 0';
+                createJumpTarget();
+                startTimerLoop();
+            } 
+            else if (currentMode === 'follow') {
+                timeLeft = 30;
+                infoLeft.textContent = 'とくてん: 0';
+                createFollowTarget();
+                startTimerLoop();
+                moveFollowTargetLoop();
+            } 
+            else if (currentMode === 'number') {
+                currentNumber = 1;
+                startTime = Date.now();
+                infoLeft.textContent = 'つぎ: 1';
+                createNumberTargets();
+                startStopwatchLoop();
+            }
+        }
+
+        function stopGameLogic() {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            cancelAnimationFrame(animationFrameId);
+        }
+
+        function endGame(msg) {
+            stopGameLogic();
+            const resultDiv = document.createElement('div');
+            resultDiv.id = 'overlay-message';
+            resultDiv.innerHTML = msg;
+            container.appendChild(resultDiv);
+            playSound("よくがんばりました");
+            startBtn.style.display = 'inline-block';
+            startBtn.textContent = 'もういちど';
+        }
+
+        // --- タイマー処理 ---
+        function startTimerLoop() {
+            infoRight.textContent = 'のこり: ' + timeLeft + '秒';
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                infoRight.textContent = 'のこり: ' + timeLeft + '秒';
+                if (timeLeft <= 0) endGame('おしまい！<br>とくてん: ' + score);
+            }, 1000);
+        }
+
+        function startStopwatchLoop() {
+            timerInterval = setInterval(() => {
+                const now = Date.now();
+                const diff = (now - startTime) / 1000;
+                infoRight.textContent = 'タイム: ' + diff.toFixed(1) + '秒';
+            }, 100);
+        }
+
+        // --- ① パッとタッチ (跳躍性) ---
+        function createJumpTarget() {
+            const t = document.createElement('div');
+            t.className = 'target jump-target';
+            setRandomPosition(t, 80);
+            
+            const hitHandler = (e) => {
+                e.preventDefault();
+                if(!isPlaying) return;
+                playBeep(880);
+                score++;
+                infoLeft.textContent = 'とくてん: ' + score;
+                container.removeChild(t);
+                createJumpTarget();
+            };
+            t.addEventListener('mousedown', hitHandler);
+            t.addEventListener('touchstart', hitHandler);
+            container.appendChild(t);
+        }
+
+        // --- ② ずっとタッチ (追従性) ---
+        function createFollowTarget() {
+            const t = document.createElement('div');
+            t.className = 'target follow-target';
+            // 初期位置中央
+            followTargetX = container.clientWidth / 2 - 45;
+            followTargetY = container.clientHeight / 2 - 45;
+            t.style.left = followTargetX + 'px';
+            t.style.top = followTargetY + 'px';
+            
+            // 選択された速度を適用
+            velocityX = (Math.random() > 0.5 ? followSpeed : -followSpeed);
+            velocityY = (Math.random() > 0.5 ? followSpeed : -followSpeed);
+
+            const hitHandler = (e) => {
+                e.preventDefault();
+                if(!isPlaying) return;
+                playBeep(600);
+                score++;
+                infoLeft.textContent = 'とくてん: ' + score;
+                t.style.backgroundColor = '#FFEB3B';
+                setTimeout(() => t.style.backgroundColor = '#3F51B5', 200);
+            };
+
+            t.addEventListener('mousedown', hitHandler);
+            t.addEventListener('touchstart', hitHandler);
+            t.id = 'moving-target';
+            container.appendChild(t);
+        }
+
+        function moveFollowTargetLoop() {
+            if (!isPlaying) return;
+            const t = document.getElementById('moving-target');
+            if (!t) return;
+
+            followTargetX += velocityX;
+            followTargetY += velocityY;
+
+            const maxW = container.clientWidth - 90; 
+            const maxH = container.clientHeight - 90;
+
+            if (followTargetX <= 0 || followTargetX >= maxW) velocityX *= -1;
+            if (followTargetY <= 0 || followTargetY >= maxH) velocityY *= -1;
+
+            if (followTargetX < 0) followTargetX = 0;
+            if (followTargetY < 0) followTargetY = 0;
+
+            t.style.left = followTargetX + 'px';
+            t.style.top = followTargetY + 'px';
+            animationFrameId = requestAnimationFrame(moveFollowTargetLoop);
+        }
+
+        // --- ③ 数字タッチ ---
+        function createNumberTargets() {
+            const numSize = 50;
+            let positions = []; // 重なりチェック用
+
+            // 1〜maxNumberの配列作成
+            let nums = [];
+            for (let i = 1; i <= maxNumber; i++) nums.push(i);
+            
+            // シャッフル
+            for(let i = nums.length - 1; i > 0; i--){
+                let r = Math.floor(Math.random() * (i + 1));
+                [nums[i], nums[r]] = [nums[r], nums[i]];
+            }
+
+            nums.forEach(num => {
+                const t = document.createElement('div');
+                t.className = 'target number-target';
+                t.textContent = num;
+                t.dataset.val = num;
+                
+                // 重なり防止配置ロジック
+                let posX, posY, overlap;
+                let attempts = 0;
+                do {
+                    overlap = false;
+                    const maxLeft = container.clientWidth - numSize;
+                    const maxTop = container.clientHeight - numSize;
+                    posX = Math.floor(Math.random() * maxLeft);
+                    posY = Math.floor(Math.random() * maxTop);
+
+                    // 既存の的との距離をチェック
+                    for (let p of positions) {
+                        let dx = posX - p.x;
+                        let dy = posY - p.y;
+                        // 中心距離がサイズ+余裕分より近いと重なっていると判定
+                        if (Math.sqrt(dx*dx + dy*dy) < numSize + 10) {
+                            overlap = true;
+                            break;
+                        }
+                    }
+                    attempts++;
+                } while(overlap && attempts < 50); // 50回試してもダメなら諦めて置く
+
+                positions.push({x: posX, y: posY});
+                t.style.left = posX + "px";
+                t.style.top = posY + "px";
+
+                const hitHandler = (e) => {
+                    e.preventDefault();
+                    if(!isPlaying) return;
+                    const val = parseInt(t.dataset.val);
+                    if (val === currentNumber) {
+                        playBeep(1000 + (val * 50));
+                        t.style.opacity = '0'; 
+                        t.style.pointerEvents = 'none';
+                        currentNumber++;
+                        if (currentNumber > maxNumber) {
+                            const now = Date.now();
+                            const finalTime = ((now - startTime) / 1000).toFixed(1);
+                            infoLeft.textContent = 'クリア！';
+                            endGame('クリア！<br>タイム: ' + finalTime + '秒');
+                        } else {
+                            infoLeft.textContent = 'つぎ: ' + currentNumber;
+                        }
+                    } else {
+                        playBeep(200, 'sawtooth');
+                    }
+                };
+                t.addEventListener('mousedown', hitHandler);
+                t.addEventListener('touchstart', hitHandler);
+                container.appendChild(t);
+            });
+        }
+
+        // --- 共通ユーティリティ ---
+        function setRandomPosition(elem, size) {
+            const maxLeft = container.clientWidth - size;
+            const maxTop = container.clientHeight - size;
+            elem.style.left = Math.floor(Math.random() * maxLeft) + "px";
+            elem.style.top = Math.floor(Math.random() * maxTop) + "px";
+        }
+
+        function playSound(text) {
+            const utterThis = new SpeechSynthesisUtterance(text);
+            utterThis.lang = 'ja-JP';
+            synth.speak(utterThis);
+        }
+
+        function playBeep(freq, type = 'sine') {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.1);
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+    </script>
+</body>
+</html>
